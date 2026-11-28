@@ -16,6 +16,21 @@ export type Estado = {
   lido_em?: string | null
 }
 
+export type Papel = 'admin' | 'morador'
+
+/** Casa em que a pessoa mora, com o papel dela lá. */
+export type CasaResumo = { id: number; nome: string; papel: Papel }
+
+/** público = todo morador controla; privado = só quem está no grupo de acesso */
+export type Acesso = 'publico' | 'privado'
+
+/**
+ * controle = a pessoa comanda a luz; status = só enxerga (admin vendo luz
+ * privada de outro grupo): sem apelidos, capacidades, membros, e o estado vem
+ * reduzido a {ligado, online, lido_em}.
+ */
+export type Nivel = 'controle' | 'status'
+
 export type Aparelho = {
   id: string
   nome: string
@@ -26,7 +41,13 @@ export type Aparelho = {
   grupos: string[]
   /** null = nunca lido */
   estado: Estado | null
+  casa_id: number
+  acesso: Acesso
+  grupo_acesso_id: number | null
+  nivel: Nivel
 }
+
+export type AcessoAparelho = { acesso: Acesso; grupo_acesso_id: number | null }
 
 /** Comando normalizado. Cor e temperatura não andam juntas; apagar não leva nada além. */
 export type Comando = {
@@ -75,6 +96,8 @@ export type HorarioEdicao = {
 
 export type Preset = {
   id: number
+  /** a luz dona do preset: cada luz só mostra os seus */
+  aparelho_id: string
   nome: string
   cor: string | null
   temperatura: number | null
@@ -82,7 +105,7 @@ export type Preset = {
   criado_por?: string | null
 }
 
-export type PresetNovo = { nome: string; cor?: string; temperatura?: number; brilho?: number }
+export type PresetNovo = { aparelho_id: string; nome: string; cor?: string; temperatura?: number; brilho?: number }
 
 export type Origem = 'api' | 'argos' | 'horario' | 'externo' | 'app'
 
@@ -97,3 +120,35 @@ export type EventoLog = {
   detalhe: string | null
   em: string
 }
+
+// --- administração da casa (só admin; 403 para os demais) --------------------
+
+export type Morador = {
+  id: number
+  email: string
+  nome: string | null
+  /** só dígitos, com 55 na frente */
+  telefone: string | null
+  admin: boolean
+  /** ids dos grupos de acesso */
+  grupos: number[]
+  criado_em: string
+}
+
+/** telefone em qualquer formato: a API normaliza */
+export type MoradorNovo = { email: string; nome: string; telefone?: string; admin?: boolean }
+
+/** telefone "" apaga */
+export type MoradorEdicao = { nome?: string; telefone?: string; admin?: boolean }
+
+export type GrupoAcesso = {
+  id: number
+  nome: string
+  /** ids de usuário */
+  membros: number[]
+  /** luzes privadas que usam o grupo */
+  aparelhos: string[]
+}
+
+export type GrupoAcessoNovo = { nome: string; membros: number[] }
+export type GrupoAcessoEdicao = { nome?: string; membros?: number[] }

@@ -4,7 +4,6 @@ import { useCasa } from '@/lib/casa'
 import { corDoVisual, descreverComando } from '@/lib/cores'
 import { DIAS_LETRA, DIAS_CURTOS, diaRelativo } from '@/lib/datas'
 import type { Horario } from '@/lib/tipos'
-import { raizes } from '@/features/luz/luz.queries'
 import { concluido, horaDoHorario, proximaExecucao, quandoTexto } from './agenda'
 import { FormHorario } from './FormHorario'
 import { editarHorario } from './horarios.queries'
@@ -17,7 +16,8 @@ export function Horarios() {
   const [editando, setEditando] = useState<Horario | null>(null)
   const [aberto, setAberto] = useState(false)
 
-  const aparelhoId = useMemo(() => (aparelhos.dados ? (raizes(aparelhos.dados)[0]?.id ?? null) : null), [aparelhos.dados])
+  // novo horário começa na luz escolhida no Início; o formulário só oferece as que a pessoa comanda
+  const aparelhoId = casa.luzEscolhida
   const nomes = useMemo(() => new Map((aparelhos.dados ?? []).map((a) => [a.id, a.nome])), [aparelhos.dados])
   const variosAparelhos = useMemo(() => new Set((horarios.dados ?? []).map((h) => h.aparelho_id)).size > 1, [horarios.dados])
 

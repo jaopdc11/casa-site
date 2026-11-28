@@ -4,8 +4,11 @@
 // Ele reconecta sozinho. O celular derruba a conexão em segundo plano, e aí
 // quem cobre é a releitura ao ganhar foco (ver lib/casa.tsx) — evento perdido
 // enquanto estava fechado não importa.
+//
+// EventSource não manda cabeçalho próprio: a casa escolhida vai em ?casa=
+// (a API aceita no lugar do X-Casa).
 
-import { API_URL } from './api'
+import { API_URL, casaEscolhida } from './api'
 import type { Estado } from './tipos'
 
 export type EventoAoVivo =
@@ -13,6 +16,8 @@ export type EventoAoVivo =
   | { tipo: 'horarios' }
   | { tipo: 'presets' }
   | { tipo: 'eventos' }
+  /** a lista de luzes mudou (acesso trocado, luz cadastrada): reler */
+  | { tipo: 'aparelhos' }
 
 export type Conexao = 'conectando' | 'ao-vivo' | 'reconectando'
 
@@ -30,7 +35,9 @@ function mudarConexao(c: Conexao) {
 }
 
 function abrir() {
-  const f = new EventSource(`${API_URL}/ao-vivo`, { withCredentials: true }) // manda o cookie
+  const casa = casaEscolhida()
+  const url = `${API_URL}/ao-vivo${casa !== null ? `?casa=${casa}` : ''}`
+  const f = new EventSource(url, { withCredentials: true }) // manda o cookie
   f.onopen = () => mudarConexao('ao-vivo')
   f.onerror = () => mudarConexao('reconectando')
   f.addEventListener('estado', (e) => {
@@ -41,7 +48,7 @@ function abrir() {
       /* evento malformado: a próxima releitura corrige */
     }
   })
-  for (const tipo of ['horarios', 'presets', 'eventos'] as const) {
+  for (const tipo of ['horarios', 'presets', 'eventos', 'aparelhos'] as const) {
     f.addEventListener(tipo, () => ouvintes.forEach((o) => o({ tipo })))
   }
   fonte = f

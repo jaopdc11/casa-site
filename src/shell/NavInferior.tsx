@@ -1,21 +1,21 @@
 import { Icone, cx } from '@/design'
-import { ABAS, type Vista } from './navegacao'
+import { abasPara, type Vista } from './navegacao'
 
-type Props = { vista: Vista; aoIr: (v: Vista) => void }
+type Props = { vista: Vista; aoIr: (v: Vista) => void; admin: boolean }
 
 /**
- * Barra inferior fixa (só celular), cinco abas. A aba ativa ganha uma pílula
+ * Barra inferior fixa (só celular), quatro abas (cinco para o admin, com Casa). A aba ativa ganha uma pílula
  * atrás do ícone, como nos apps nativos. Safe-area de baixo vai AQUI
  * (elemento fixo), não no body.
  */
-export function NavInferior({ vista, aoIr }: Props) {
+export function NavInferior({ vista, aoIr, admin }: Props) {
   return (
     <nav
       aria-label="Navegação"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-borda bg-campo/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch px-1">
-        {ABAS.map((i) => {
+        {abasPara(admin).map((i) => {
           const on = vista === i.id
           return (
             <button

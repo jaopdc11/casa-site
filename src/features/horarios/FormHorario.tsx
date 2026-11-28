@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Aviso, Botao, Campo, Chip, FileiraChips, Icone, Rotulo, Sheet, Tabs, cx, useToast, vibrar } from '@/design'
+import { Aviso, Botao, Campo, Chip, FileiraChips, Icone, Rotulo, Select, Sheet, Tabs, cx, useToast, vibrar } from '@/design'
 import { useCasa } from '@/lib/casa'
 import { descreverComando } from '@/lib/cores'
 import { DIAS_CURTOS, dataIso, horaCurta, horaDe } from '@/lib/datas'
@@ -16,6 +16,7 @@ type Props = {
   aoFechar: () => void
   /** null = novo */
   horario: Horario | null
+  /** luz sugerida para um horário novo */
   aparelhoId: string | null
 }
 
@@ -39,7 +40,10 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
   const toast = useToast()
   const casa = useCasa()
   const editando = !!horario
+  // só luzes raiz que a pessoa comanda
+  const luzes = casa.luzes ?? []
 
+  const [luz, setLuz] = useState('')
   const [tipo, setTipo] = useState<Tipo>('semanal')
   const [dias, setDias] = useState<number[]>([0, 1, 2, 3, 4, 5, 6])
   const [hora, setHora] = useState('18:00')
@@ -66,6 +70,7 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
     setConfirmandoExclusao(false)
     setModoAvulso('data')
     setMinutos('30')
+    setLuz(horario?.aparelho_id ?? aparelhoId ?? '')
     if (!horario) {
       setTipo('semanal')
       setDias([0, 1, 2, 3, 4, 5, 6])
@@ -93,6 +98,7 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
     setVisual(a.cor ? 'cor' : a.temperatura !== undefined && a.temperatura !== null ? 'branco' : 'manter')
     setTemperatura(a.temperatura ?? 30)
     setCor(a.cor ?? '#ff6600')
+    // a luz sugerida mudar com o formulário aberto não mexe na escolha
   }, [aberto, horario])
 
   function montarAcao(): Comando {
@@ -131,9 +137,9 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
     setSalvando(true)
     try {
       if (!horario) {
-        if (!aparelhoId) throw new Error('Nenhum aparelho disponível.')
+        if (!luzes.some((a) => a.id === luz)) throw new Error('Escolha uma luz.')
         await criarHorario({
-          aparelho_id: aparelhoId,
+          aparelho_id: luz,
           tipo,
           acao,
           ...(tipo === 'semanal' ? { dias, hora } : emMinutos ? { em_minutos: emMinutos } : { quando }),
@@ -217,6 +223,16 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
       }
     >
       <div className="space-y-6">
+        {!editando && luzes.length > 1 && (
+          <Select rotulo="Luz" value={luz} onChange={(e) => setLuz(e.target.value)}>
+            {luzes.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.nome}
+              </option>
+            ))}
+          </Select>
+        )}
+
         {!editando && (
           <Tabs<Tipo>
             cheio

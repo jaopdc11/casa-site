@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar, Botao, CabecalhoTela, Cartao, Icone, Sheet, Tabs, TituloSecao } from '@/design'
+import { Avatar, Badge, Botao, CabecalhoTela, Cartao, Icone, Select, Sheet, Tabs, TituloSecao, useToast, vibrar } from '@/design'
 import { API_URL, type Usuario } from '@/lib/api'
 import type { PreferenciaTema } from '@/lib/tema'
 
@@ -8,20 +8,59 @@ type Props = {
   tema: PreferenciaTema
   aoMudarTema: (t: PreferenciaTema) => void
   aoSair: () => void
+  /** troca a casa em uso (quem mora em mais de uma) */
+  aoTrocarCasa: (id: number) => Promise<void>
 }
 
-/** Ajustes: aparência, conta e sair. */
-export function Ajustes({ usuario, tema, aoMudarTema, aoSair }: Props) {
+/** Ajustes: casa em uso (quem mora em mais de uma), aparência, conta e sair. */
+export function Ajustes({ usuario, tema, aoMudarTema, aoSair, aoTrocarCasa }: Props) {
+  const toast = useToast()
+  const [trocandoCasa, setTrocandoCasa] = useState(false)
   const [confirmandoSaida, setConfirmandoSaida] = useState(false)
   const [saindo, setSaindo] = useState(false)
   const nome = usuario.nome || usuario.email
   const host = API_URL.replace(/^https?:\/\//, '')
+
+  async function trocarCasa(id: number) {
+    if (id === usuario.casa?.id) return
+    setTrocandoCasa(true)
+    try {
+      // dá certo = o app remonta já na casa nova (e esta tela junto)
+      await aoTrocarCasa(id)
+      vibrar('sucesso')
+    } catch (e) {
+      vibrar('erro')
+      toast.mostrar(e instanceof Error ? e.message : 'Não foi possível trocar de casa.', { tom: 'erro' })
+      setTrocandoCasa(false)
+    }
+  }
 
   return (
     <div>
       <CabecalhoTela titulo="Ajustes" descricao="Aparência e conta neste aparelho." />
 
       <div className="space-y-6">
+        {usuario.casas.length > 1 && (
+          <section>
+            <TituloSecao titulo="Casa" />
+            <Cartao>
+              <Select
+                rotulo="Casa em uso"
+                value={usuario.casa?.id ?? ''}
+                disabled={trocandoCasa}
+                onChange={(e) => void trocarCasa(Number(e.target.value))}
+                ajuda="Luzes, presets e horários exibidos são os da casa escolhida. A escolha vale para este aparelho."
+              >
+                {usuario.casas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome} ({c.papel === 'admin' ? 'administrador' : 'morador'})
+                  </option>
+                ))}
+              </Select>
+            </Cartao>
+          </section>
+        )}
+
         <section>
           <TituloSecao titulo="Aparência" />
           <Cartao>
@@ -50,6 +89,12 @@ export function Ajustes({ usuario, tema, aoMudarTema, aoSair }: Props) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-display text-lg font-semibold text-texto">{usuario.nome || 'Sem nome'}</p>
                 <p className="truncate text-sm text-suave">{usuario.email}</p>
+                {usuario.casa && (
+                  <p className="mt-1.5 flex min-w-0 items-center gap-2">
+                    <span className="truncate text-xs text-tenue">{usuario.casa.nome}</span>
+                    <Badge tom={usuario.admin ? 'acento' : 'neutro'}>{usuario.admin ? 'Administrador' : 'Morador'}</Badge>
+                  </p>
+                )}
               </div>
             </div>
             <Botao variante="secundario" cheio className="mt-4" icone={<Icone n="logOut" />} onClick={() => setConfirmandoSaida(true)}>

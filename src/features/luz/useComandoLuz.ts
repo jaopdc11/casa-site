@@ -50,6 +50,7 @@ export function useComandoLuz() {
     [executar],
   )
 
+  // o preset é da luz: `ap` precisa ser a dona dele (p.aparelho_id)
   const aplicarPreset = useCallback(
     (ap: Aparelho, p: Preset, aoConcluir?: string) => {
       vibrar('leve')
@@ -57,7 +58,7 @@ export function useComandoLuz() {
       if (p.cor) previsto.cor = p.cor
       else if (p.temperatura !== null) previsto.temperatura = p.temperatura
       if (p.brilho) previsto.brilho = p.brilho
-      return executar(ap, previsto, () => aplicarPresetApi(p.id, ap.id), aoConcluir)
+      return executar(ap, previsto, () => aplicarPresetApi(p.id), aoConcluir)
     },
     [executar],
   )

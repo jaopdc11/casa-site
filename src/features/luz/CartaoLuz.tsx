@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Aviso, Badge, Cartao, Chip, Deslizador, FileiraChips, Icone, Selo, Tabs, cx } from '@/design'
 import { TRILHO_TEMPERATURA, corDoVisual, corParecida, corVisivel, descreverEstado } from '@/lib/cores'
 import type { Aparelho, Preset } from '@/lib/tipos'
@@ -9,10 +9,12 @@ type Modo = 'branco' | 'cor'
 
 /**
  * Cartão de controle de uma luz: liga/desliga grande, brilho, modo branco
- * (quente↔frio) ou cor, e os presets em fileira. Tudo otimista.
+ * (quente↔frio) ou cor, e os presets DESTA luz em fileira. Tudo otimista.
  */
-export function CartaoLuz({ aparelho, presets }: { aparelho: Aparelho; presets: Preset[] }) {
+export function CartaoLuz({ aparelho, presets: todos }: { aparelho: Aparelho; presets: Preset[] }) {
   const { comandar, aplicarPreset } = useComandoLuz()
+  // cada preset pertence a uma luz: aqui só os desta
+  const presets = useMemo(() => todos.filter((p) => p.aparelho_id === aparelho.id), [todos, aparelho.id])
   const e = aparelho.estado
   const ligado = !!e?.ligado
   const offline = e?.online === false

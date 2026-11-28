@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react'
-import { Aviso, Botao, Campo, Rotulo, Sheet, useToast, vibrar } from '@/design'
+import { Aviso, Botao, Campo, Rotulo, Select, Sheet, useToast, vibrar } from '@/design'
 import { useCasa } from '@/lib/casa'
 import type { PresetNovo } from '@/lib/tipos'
 import { BrilhoOpcional, SeletorVisual, type ModoVisual } from '@/features/luz/SeletorVisual'
 import { criarPreset } from './presets.queries'
 import { amostraDoPreset, descreverPreset } from './descricao'
 
-/** Criar preset: nome, branco (temperatura) ou cor, brilho opcional. Prévia ao vivo. */
-export function FormPreset({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+type Props = {
+  aberto: boolean
+  aoFechar: () => void
+  /** luz já escolhida (botão da seção da luz); sem ela, vale a luz escolhida no Início */
+  aparelhoInicial?: string | null
+}
+
+/**
+ * Criar preset: luz dona, nome, branco (temperatura) ou cor, brilho opcional.
+ * Prévia ao vivo. Só as luzes que a pessoa comanda.
+ */
+export function FormPreset({ aberto, aoFechar, aparelhoInicial = null }: Props) {
   const toast = useToast()
   const casa = useCasa()
+  const luzes = casa.luzes ?? []
+  const [luz, setLuz] = useState<string>('')
   const [nome, setNome] = useState('')
   const [modo, setModo] = useState<Exclude<ModoVisual, 'manter'>>('branco')
   const [temperatura, setTemperatura] = useState(25)
@@ -21,6 +33,7 @@ export function FormPreset({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
 
   useEffect(() => {
     if (!aberto) return
+    setLuz(aparelhoInicial ?? casa.luzEscolhida ?? '')
     setNome('')
     setModo('branco')
     setTemperatura(25)
@@ -29,16 +42,18 @@ export function FormPreset({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
     setBrilho(60)
     setErro(null)
     setSalvando(false)
+    // só na abertura: a luz escolhida mudar com o formulário aberto não mexe na escolha
   }, [aberto])
 
   const previa = { cor: modo === 'cor' ? cor : null, temperatura: modo === 'branco' ? temperatura : null, brilho: definirBrilho ? brilho : null }
 
   async function salvar() {
     const n = nome.trim().replace(/\s+/g, ' ')
+    if (!luzes.some((a) => a.id === luz)) return setErro('Escolha a luz do preset.')
     if (!n) return setErro('Dê um nome ao preset.')
     setErro(null)
     setSalvando(true)
-    const corpo: PresetNovo = { nome: n }
+    const corpo: PresetNovo = { aparelho_id: luz, nome: n }
     if (modo === 'cor') corpo.cor = cor
     else corpo.temperatura = temperatura
     if (definirBrilho) corpo.brilho = brilho
@@ -90,6 +105,16 @@ export function FormPreset({ aberto, aoFechar }: { aberto: boolean; aoFechar: ()
             <p className="truncate text-sm text-suave">{descreverPreset(previa)}</p>
           </div>
         </div>
+
+        {luzes.length > 1 && (
+          <Select rotulo="Luz" value={luz} onChange={(e) => setLuz(e.target.value)} ajuda="O preset aparece apenas nesta luz.">
+            {luzes.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.nome}
+              </option>
+            ))}
+          </Select>
+        )}
 
         <Campo rotulo="Nome" value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Leitura noturna" autoComplete="off" />
 

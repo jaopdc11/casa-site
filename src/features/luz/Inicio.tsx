@@ -1,19 +1,25 @@
 import { useMemo } from 'react'
-import { Aviso, CabecalhoTela, Cartao, Esqueleto, Icone, Selo, Vazio } from '@/design'
+import { Aviso, Botao, CabecalhoTela, Cartao, Chip, Esqueleto, FileiraChips, Icone, Selo, Vazio, cx, vibrar } from '@/design'
 import type { Usuario } from '@/lib/api'
 import { useCasa } from '@/lib/casa'
-import { descreverComando } from '@/lib/cores'
+import { corVisivel, descreverComando } from '@/lib/cores'
+import type { Aparelho } from '@/lib/tipos'
 import { saudacao } from '@/lib/datas'
 import { proximoHorario, quandoTexto } from '@/features/horarios/agenda'
 import { CartaoLuz } from './CartaoLuz'
 import { raizes } from './luz.queries'
 
-type Props = { usuario: Usuario; aoVerHorarios: () => void }
+type Props = { usuario: Usuario; aoVerHorarios: () => void; aoAbrirCasa: () => void }
 
-/** Início: um cartão por aparelho raiz (hoje, a luz do quarto) e o próximo horário. */
-export function Inicio({ usuario, aoVerHorarios }: Props) {
-  const { aparelhos, presets, horarios, recarregar } = useCasa()
-  const lista = useMemo(() => (aparelhos.dados ? raizes(aparelhos.dados) : null), [aparelhos.dados])
+/**
+ * Início: a luz escolhida (com mais de uma, um seletor no topo) e o próximo
+ * horário. Só entram as luzes raiz que a pessoa comanda.
+ */
+export function Inicio({ usuario, aoVerHorarios, aoAbrirCasa }: Props) {
+  const { aparelhos, presets, horarios, recarregar, luzes: lista, luzEscolhida, escolherLuz } = useCasa()
+  // raízes que existem mas são privadas de outro grupo: muda a mensagem do vazio
+  const totalRaizes = useMemo(() => (aparelhos.dados ? raizes(aparelhos.dados).length : 0), [aparelhos.dados])
+  const luz = useMemo(() => lista?.find((a) => a.id === luzEscolhida) ?? null, [lista, luzEscolhida])
   const proximo = useMemo(() => (horarios.dados ? proximoHorario(horarios.dados) : null), [horarios.dados])
   const primeiroNome = usuario.nome?.split(' ')[0]
 
@@ -30,17 +36,40 @@ export function Inicio({ usuario, aoVerHorarios }: Props) {
       {aparelhos.carregando && !lista ? (
         <EsqueletoCartaoLuz />
       ) : lista && lista.length === 0 ? (
-        <Vazio
-          icone="lampada"
-          titulo="Nenhum aparelho cadastrado ainda."
-          descricao="Os aparelhos são cadastrados na API da casa e aparecem aqui automaticamente."
-        />
-      ) : lista ? (
-        <div className="cascata grid gap-4 lg:grid-cols-2">
-          {lista.map((ap) => (
-            <CartaoLuz key={ap.id} aparelho={ap} presets={presets.dados ?? []} />
-          ))}
-        </div>
+        totalRaizes === 0 ? (
+          <Vazio
+            icone="lampada"
+            titulo="Nenhum aparelho cadastrado ainda."
+            descricao="Os aparelhos são cadastrados na API da casa e aparecem aqui automaticamente."
+          />
+        ) : usuario.admin ? (
+          <Vazio
+            icone="lock"
+            titulo="Nenhuma luz disponível para você."
+            descricao="As luzes desta casa são privadas de grupos dos quais você não participa. O acesso é gerenciado na tela Casa."
+            acao={
+              <Botao variante="secundario" icone={<Icone n="home" />} onClick={aoAbrirCasa}>
+                Abrir Casa
+              </Botao>
+            }
+          />
+        ) : (
+          <Vazio
+            icone="lock"
+            titulo="Nenhuma luz disponível para você."
+            descricao="As luzes aparecem aqui quando o administrador da casa liberar o seu acesso."
+          />
+        )
+      ) : lista && luz ? (
+        <>
+          {lista.length > 1 && <SeletorLuz luzes={lista} escolhida={luz.id} aoEscolher={escolherLuz} />}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* key = luz: trocar de luz recomeça o cartão (aba de modo, brilho arrastado) */}
+            <div key={luz.id} className="animate-fade">
+              <CartaoLuz aparelho={luz} presets={presets.dados ?? []} />
+            </div>
+          </div>
+        </>
       ) : null}
 
       {lista && lista.length > 0 && (
@@ -66,6 +95,37 @@ export function Inicio({ usuario, aoVerHorarios }: Props) {
         </Cartao>
       )}
     </div>
+  )
+}
+
+/** Fileira de luzes no topo: a bolinha mostra se está acesa (na cor dela). */
+function SeletorLuz({ luzes, escolhida, aoEscolher }: { luzes: Aparelho[]; escolhida: string; aoEscolher: (id: string) => void }) {
+  return (
+    <FileiraChips className="mb-4">
+      {luzes.map((ap) => {
+        const amostra = corVisivel(ap.estado)
+        return (
+          <Chip
+            key={ap.id}
+            ativo={ap.id === escolhida}
+            aoTocar={() => {
+              if (ap.id === escolhida) return
+              vibrar('leve')
+              aoEscolher(ap.id)
+            }}
+            icone={
+              <span
+                className={cx('h-2.5 w-2.5 rounded-full', !amostra && 'bg-borda-forte', ap.estado?.online === false && 'opacity-40')}
+                style={amostra ? { backgroundColor: amostra } : undefined}
+                aria-hidden
+              />
+            }
+          >
+            {ap.nome}
+          </Chip>
+        )
+      })}
+    </FileiraChips>
   )
 }
 

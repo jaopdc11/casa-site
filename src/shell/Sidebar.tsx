@@ -1,7 +1,7 @@
 import { Avatar, Icone, Selo, cx, type NomeIcone } from '@/design'
 import type { Usuario } from '@/lib/api'
 import { IndicadorConexao } from './IndicadorConexao'
-import { ABAS, type Vista } from './navegacao'
+import { abasPara, type Vista } from './navegacao'
 
 type Props = {
   usuario: Usuario
@@ -10,7 +10,7 @@ type Props = {
   aoSair: () => void
 }
 
-/** Sidebar do desktop (lg+): substitui top bar + nav inferior. */
+/** Sidebar do desktop (lg+): substitui top bar + nav inferior. A marca mostra a casa em uso. */
 export function Sidebar(p: Props) {
   const nome = p.usuario.nome || p.usuario.email
   return (
@@ -21,7 +21,7 @@ export function Sidebar(p: Props) {
         </span>
         <span className="min-w-0 flex-1">
           <Selo className="mb-1">Automação</Selo>
-          <span className="block truncate font-display text-sm font-semibold text-texto">Casa</span>
+          <span className="block truncate font-display text-sm font-semibold text-texto">{p.usuario.casa?.nome ?? 'Casa'}</span>
         </span>
       </div>
 
@@ -31,7 +31,7 @@ export function Sidebar(p: Props) {
 
       <nav className="rolagem-fina flex-1 overflow-y-auto px-3 py-4" aria-label="Navegação">
         <ul className="space-y-0.5">
-          {ABAS.map((i) => (
+          {abasPara(p.usuario.admin).map((i) => (
             <Item key={i.id} icone={i.icone} rotulo={i.rotulo} ativo={p.vista === i.id} aoTocar={() => p.aoIr(i.id)} />
           ))}
         </ul>

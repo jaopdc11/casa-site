@@ -4,6 +4,7 @@ import { Login } from '@/features/auth/Login'
 import { Inicio } from '@/features/luz/Inicio'
 import { Horarios } from '@/features/horarios/Horarios'
 import { Presets } from '@/features/presets/Presets'
+import { Casa } from '@/features/casa/Casa'
 import { ProvedorToast } from '@/design'
 import { sair, type Usuario } from '@/lib/api'
 import { ProvedorCasa } from '@/lib/casa'
@@ -12,15 +13,15 @@ import { Ajustes } from '@/shell/Ajustes'
 import { NavInferior } from '@/shell/NavInferior'
 import { Sidebar } from '@/shell/Sidebar'
 import { TopBar } from '@/shell/TopBar'
-import { ABAS, type Vista } from '@/shell/navegacao'
+import { abasPara, type Vista } from '@/shell/navegacao'
 
 // Última aba aberta: conveniência por aparelho (reabrir o PWA volta onde estava).
 const VISTA = 'casa:vista'
 
-function vistaSalva(): Vista {
+function vistaSalva(admin: boolean): Vista {
   try {
     const v = sessionStorage.getItem(VISTA)
-    if (ABAS.some((a) => a.id === v)) return v as Vista
+    if (abasPara(admin).some((a) => a.id === v)) return v as Vista
   } catch {
     /* sem storage: começa no Início */
   }
@@ -37,7 +38,7 @@ export function App() {
 }
 
 function Raiz() {
-  const { sessao, carregando } = useSessao()
+  const { sessao, carregando, trocarCasa } = useSessao()
   const [tema, setTema] = useState<PreferenciaTema>(preferenciaTema)
 
   // Com "sistema", acompanha o aparelho trocando de tema com o app aberto.
@@ -58,15 +59,25 @@ function Raiz() {
   if (!sessao) return <Login />
 
   // ProvedorCasa só existe logado: sair desmonta e fecha o SSE junto.
+  // key = pessoa + casa: trocar de casa remonta e relê tudo da casa nova.
   return (
-    <ProvedorCasa>
-      <Shell usuario={sessao} tema={tema} aoMudarTema={mudarTema} />
+    <ProvedorCasa key={`${sessao.id}:${sessao.casa?.id ?? 0}`} usuario={sessao}>
+      <Shell usuario={sessao} tema={tema} aoMudarTema={mudarTema} aoTrocarCasa={trocarCasa} />
     </ProvedorCasa>
   )
 }
 
-function Shell({ usuario, tema, aoMudarTema }: { usuario: Usuario; tema: PreferenciaTema; aoMudarTema: (t: PreferenciaTema) => void }) {
-  const [vista, setVista] = useState<Vista>(vistaSalva)
+type PropsShell = {
+  usuario: Usuario
+  tema: PreferenciaTema
+  aoMudarTema: (t: PreferenciaTema) => void
+  aoTrocarCasa: (id: number) => Promise<void>
+}
+
+function Shell({ usuario, tema, aoMudarTema, aoTrocarCasa }: PropsShell) {
+  const [escolhida, setVista] = useState<Vista>(() => vistaSalva(usuario.admin))
+  // deixou de ser admin com a tela Casa aberta: volta ao Início
+  const vista: Vista = escolhida === 'casa' && !usuario.admin ? 'inicio' : escolhida
 
   function irPara(v: Vista) {
     setVista(v)
@@ -82,20 +93,24 @@ function Shell({ usuario, tema, aoMudarTema }: { usuario: Usuario; tema: Prefere
   function conteudo() {
     switch (vista) {
       case 'inicio':
-        return <Inicio usuario={usuario} aoVerHorarios={() => irPara('horarios')} />
+        return <Inicio usuario={usuario} aoVerHorarios={() => irPara('horarios')} aoAbrirCasa={() => irPara('casa')} />
       case 'horarios':
         return <Horarios />
       case 'presets':
         return <Presets />
+      case 'casa':
+        return <Casa usuario={usuario} />
       case 'ajustes':
-        return <Ajustes usuario={usuario} tema={tema} aoMudarTema={aoMudarTema} aoSair={() => void sair()} />
+        return (
+          <Ajustes usuario={usuario} tema={tema} aoMudarTema={aoMudarTema} aoSair={() => void sair()} aoTrocarCasa={aoTrocarCasa} />
+        )
     }
   }
 
   return (
     <div className="min-h-[100dvh] bg-fundo text-texto">
       <Sidebar usuario={usuario} vista={vista} aoIr={irPara} aoSair={() => void sair()} />
-      <TopBar />
+      <TopBar titulo={usuario.casa?.nome} />
 
       <main className="pb-[calc(theme(spacing.nav)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-10 lg:pl-sidebar">
         <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 lg:pt-8">
@@ -106,7 +121,7 @@ function Shell({ usuario, tema, aoMudarTema }: { usuario: Usuario; tema: Prefere
         </div>
       </main>
 
-      <NavInferior vista={vista} aoIr={irPara} />
+      <NavInferior vista={vista} aoIr={irPara} admin={usuario.admin} />
     </div>
   )
 }
