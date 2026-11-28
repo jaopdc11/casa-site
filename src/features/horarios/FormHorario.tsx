@@ -144,12 +144,16 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
           acao,
           ...(tipo === 'semanal' ? { dias, hora } : emMinutos ? { em_minutos: emMinutos } : { quando }),
         })
-      } else if (horario.tipo === 'semanal') {
-        await editarHorario(horario.id, { dias, hora, acao })
       } else {
-        // editar um avulso é reagendar: volta a ficar ativo
-        const alvo = emMinutos ? new Date(Date.now() + emMinutos * 60_000) : null
-        await editarHorario(horario.id, { quando: alvo ? `${dataIso(alvo)}T${horaDe(alvo)}` : quando, acao, ativo: true })
+        // a luz só vai no PATCH se mudou (e tem que ser uma que a pessoa comanda)
+        const trocaLuz = luz && luz !== horario.aparelho_id && luzes.some((a) => a.id === luz) ? { aparelho_id: luz } : {}
+        if (horario.tipo === 'semanal') {
+          await editarHorario(horario.id, { ...trocaLuz, dias, hora, acao })
+        } else {
+          // editar um avulso é reagendar: volta a ficar ativo
+          const alvo = emMinutos ? new Date(Date.now() + emMinutos * 60_000) : null
+          await editarHorario(horario.id, { ...trocaLuz, quando: alvo ? `${dataIso(alvo)}T${horaDe(alvo)}` : quando, acao, ativo: true })
+        }
       }
       vibrar('sucesso')
       toast.mostrar(editando ? 'Horário atualizado' : 'Horário criado')
@@ -223,7 +227,7 @@ export function FormHorario({ aberto, aoFechar, horario, aparelhoId }: Props) {
       }
     >
       <div className="space-y-6">
-        {!editando && luzes.length > 1 && (
+        {luzes.length > 1 && (
           <Select rotulo="Luz" value={luz} onChange={(e) => setLuz(e.target.value)}>
             {luzes.map((a) => (
               <option key={a.id} value={a.id}>

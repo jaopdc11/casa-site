@@ -87,6 +87,7 @@ export type HorarioNovo = {
 }
 
 export type HorarioEdicao = {
+  aparelho_id?: string
   ativo?: boolean
   dias?: number[]
   hora?: string
