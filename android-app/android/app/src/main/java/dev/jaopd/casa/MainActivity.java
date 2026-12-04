@@ -19,12 +19,10 @@ import java.util.Collections;
 /**
  * Casco fino: abre o site ao vivo (casa.jaopd.dev) no WebView. Deploy do front aparece no app sem
  * build novo; build novo só quando muda o nativo. Login, sessão e offline são do site (cookie da
- * API + service worker). O nativo cuida de: trava por digital, barras do sistema e botão voltar.
+ * API + service worker). O nativo cuida de: barras do sistema e botão voltar.
  * Push ainda não existe (a API da Casa não tem endpoint de push).
  */
 public class MainActivity extends BridgeActivity {
-
-    private Trava trava;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -38,22 +36,7 @@ public class MainActivity extends BridgeActivity {
         aplicarMargensDasBarras();
         voltarPeloHistorico();
 
-        trava = new Trava(this, () -> { });
-        trava.aoCriar();
-
         if (savedInstanceState == null) webView.loadUrl(Site.URL + "/");
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        trava.aoIniciar();
-    }
-
-    @Override
-    public void onStop() {
-        trava.aoParar();
-        super.onStop();
     }
 
     /**

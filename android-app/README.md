@@ -9,9 +9,6 @@ shell.
 
 - **Navigation:** the site runs inside the WebView without `server.allowNavigation`, so it never
   gets access to the Capacitor bridge (`NavegacaoPlugin`). Other domains open in the browser.
-- **App lock:** fingerprint or device PIN/pattern on cold start and after more than 5 minutes in
-  the background (`Trava`). Local only; it does not replace the site login. Devices with no screen
-  lock configured open straight away.
 - Edge-to-edge insets (padding on the WebView container), back button through WebView history
   (closes the app when it reaches the local entry page), no backup or device transfer of app
   data, third-party cookies accepted so the API session cookie works.
